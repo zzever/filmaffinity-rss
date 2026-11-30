@@ -53,6 +53,12 @@ SOURCES = {
     },
 }
 
+# Nombres de archivo heredados que se siguen escribiendo para no romper
+# suscripciones antiguas (alias -> slug real de SOURCES).
+ALIASES = {
+    "max-hbo": "hbo-max",
+}
+
 HEADERS = {
     "Accept-Language": "es-ES,es;q=0.9,en;q=0.7",
 }
@@ -203,6 +209,8 @@ def main() -> None:
     out_dir = Path("feeds")
     out_dir.mkdir(exist_ok=True)
 
+    generated: dict[str, str] = {}
+
     for slug, cfg in SOURCES.items():
         print(f"Generando {slug}...")
         soup = fetch(cfg["url"])
@@ -211,13 +219,20 @@ def main() -> None:
         if not items:
             raise RuntimeError(f"No se encontraron títulos para {slug}")
 
+        xml = rss_xml(cfg["title"], cfg["url"], items)
+        generated[slug] = xml
+
         out_file = out_dir / f"{slug}.xml"
-        out_file.write_text(
-            rss_xml(cfg["title"], cfg["url"], items),
-            encoding="utf-8",
-        )
+        out_file.write_text(xml, encoding="utf-8")
 
         print(f"OK: {out_file} ({len(items)} items)")
+
+    for alias, target in ALIASES.items():
+        if target not in generated:
+            continue
+        alias_file = out_dir / f"{alias}.xml"
+        alias_file.write_text(generated[target], encoding="utf-8")
+        print(f"OK: {alias_file} (alias de {target})")
 
 
 if __name__ == "__main__":
